@@ -3,3 +3,6 @@
 ## v0.2.0 — 2019-11-23
 - refine define Geo package types for altitude-banded zones and interval results implementation notes in DEVLOG
 
+## v0.4.0 — 2020-01-29
+- document implement point containment and segment-polygon clipping intervals implementation notes in DEVLOG
+
