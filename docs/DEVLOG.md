@@ -6,3 +6,6 @@
 ## v0.4.0 — 2020-01-29
 - document implement point containment and segment-polygon clipping intervals implementation notes in DEVLOG
 
+## v0.6.0 — 2021-10-23
+- clarify load flight logs and altitude-banded polygon fences with sample fixtures implementation notes in...
+
