@@ -1,0 +1,11 @@
+# ZONE id min_alt max_alt followed by V lat lon vertices
+ZONE Z-Alpha 0 90
+V 51.5000 -0.1300
+V 51.5000 -0.1000
+V 51.5200 -0.1000
+V 51.5200 -0.1300
+ZONE Z-Bravo 95 150
+V 51.5300 -0.1400
+V 51.5300 -0.1200
+V 51.5400 -0.1200
+V 51.5400 -0.1400
