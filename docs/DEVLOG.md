@@ -9,3 +9,6 @@
 ## v0.6.0 — 2021-10-23
 - clarify load flight logs and altitude-banded polygon fences with sample fixtures implementation notes in...
 
+## v0.8.0 — 2022-07-16
+- summarize build continuous raw inside-zone episodes across telemetry segments implementation notes in DEVLOG
+
