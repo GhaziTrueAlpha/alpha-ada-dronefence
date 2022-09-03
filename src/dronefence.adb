@@ -19,6 +19,13 @@ procedure Dronefence is
       Shape : Geo.Zone;
    end record;
    package Zone_Vectors is new Ada.Containers.Vectors (Positive, Zone_Info);
+   type Episode is record
+      Start_T, End_T : Long_Float;
+      Start_Lat, Start_Lon, Start_Alt : Long_Float;
+      End_Lat, End_Lon, End_Alt : Long_Float;
+      Max_Alt : Long_Float;
+   end record;
+   package Episode_Vectors is new Ada.Containers.Vectors (Positive, Episode);
 
    Flight_Path, Fence_Path, Report_Path : Unbounded_String;
    Dwell_S, Release_S : Long_Float := 5.0;
@@ -163,8 +170,67 @@ procedure Dronefence is
       end loop;
    end Read_Fences;
 
+   procedure Build_Raw (Z : Geo.Zone; Pts : Point_Vectors.Vector; Raw : in out Episode_Vectors.Vector) is
+      Cur : Episode;
+      Has_Cur : Boolean := False;
+      N : Natural;
+      Ints : Geo.Interval_Array;
+
+      procedure Flush is
+      begin
+         if Has_Cur then
+            Raw.Append (Cur);
+            Has_Cur := False;
+         end if;
+      end Flush;
+   begin
+      Raw.Clear;
+      for I in 1 .. Natural (Pts.Length) - 1 loop
+         declare
+            P1 : constant Point := Pts.Element (I);
+            P2 : constant Point := Pts.Element (I + 1);
+            Dt : constant Long_Float := Long_Float (P2.T - P1.T);
+         begin
+            Geo.Segment_Intervals (Z, P1.Lat, P1.Lon, P1.Alt, P2.Lat, P2.Lon, P2.Alt, N, Ints);
+            for K in 1 .. N loop
+               declare
+                  TA : constant Long_Float := Ints (K).A;
+                  TB : constant Long_Float := Ints (K).B;
+                  Tin : constant Long_Float := Long_Float (P1.T) + TA * Dt;
+                  Tout : constant Long_Float := Long_Float (P1.T) + TB * Dt;
+                  LatA : constant Long_Float := P1.Lat + TA * (P2.Lat - P1.Lat);
+                  LonA : constant Long_Float := P1.Lon + TA * (P2.Lon - P1.Lon);
+                  AltA : constant Long_Float := P1.Alt + TA * (P2.Alt - P1.Alt);
+                  LatB : constant Long_Float := P1.Lat + TB * (P2.Lat - P1.Lat);
+                  LonB : constant Long_Float := P1.Lon + TB * (P2.Lon - P1.Lon);
+                  AltB : constant Long_Float := P1.Alt + TB * (P2.Alt - P1.Alt);
+               begin
+                  if Tout - Tin > 1.0E-9 then
+                     if Has_Cur and then abs (Tin - Cur.End_T) <= 1.0E-7 then
+                        Cur.End_T := Tout;
+                        Cur.End_Lat := LatB;
+                        Cur.End_Lon := LonB;
+                        Cur.End_Alt := AltB;
+                        if AltA > Cur.Max_Alt then Cur.Max_Alt := AltA; end if;
+                        if AltB > Cur.Max_Alt then Cur.Max_Alt := AltB; end if;
+                     else
+                        Flush;
+                        Cur := (Start_T => Tin, End_T => Tout, Start_Lat => LatA, Start_Lon => LonA,
+                                Start_Alt => AltA, End_Lat => LatB, End_Lon => LonB, End_Alt => AltB,
+                                Max_Alt => Long_Float'Max (AltA, AltB));
+                        Has_Cur := True;
+                     end if;
+                  end if;
+               end;
+            end loop;
+         end;
+      end loop;
+      Flush;
+   end Build_Raw;
+
    Pts : Point_Vectors.Vector;
    Zones : Zone_Vectors.Vector;
+   Raw : Episode_Vectors.Vector;
 
 begin
    while Idx <= Argument_Count loop
@@ -203,12 +269,25 @@ begin
    end if;
    Read_Flight (To_String (Flight_Path), Pts);
    Read_Fences (To_String (Fence_Path), Zones);
-   Put_Line ("dronefence 0.4 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
+   Put_Line ("dronefence 0.5 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
              & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1)
              & "s release=" & Fmt (Release_S, 1) & "s");
    for I in 1 .. Natural (Zones.Length) loop
-      Put_Line ("ZONE " & To_String (Zones.Element (I).Id) & " vertices="
-                & Int_Img (Zones.Element (I).Shape.Count));
+      declare
+         ZI : constant Zone_Info := Zones.Element (I);
+         Raw : Episode_Vectors.Vector;
+      begin
+         Build_Raw (ZI.Shape, Pts, Raw);
+         Put_Line ("RAW " & To_String (ZI.Id) & " episodes=" & Int_Img (Natural (Raw.Length)));
+         for K in 1 .. Natural (Raw.Length) loop
+            declare
+               E : constant Episode := Raw.Element (K);
+            begin
+               Put_Line ("  interval " & Fmt (E.Start_T, 2) & " " & Fmt (E.End_T, 2)
+                         & " max_alt=" & Fmt (E.Max_Alt, 1));
+            end;
+         end loop;
+      end;
    end loop;
 exception
    when E : Bad_Input =>
