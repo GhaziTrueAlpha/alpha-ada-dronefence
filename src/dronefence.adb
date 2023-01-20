@@ -228,9 +228,27 @@ procedure Dronefence is
       Flush;
    end Build_Raw;
 
+   function Process_Zone (Z : Geo.Zone; Pts : Point_Vectors.Vector; Dwell : Long_Float)
+     return Episode_Vectors.Vector
+   is
+      Raw, Confirmed : Episode_Vectors.Vector;
+      E : Episode;
+   begin
+      Build_Raw (Z, Pts, Raw);
+      Confirmed.Clear;
+      for I in 1 .. Natural (Raw.Length) loop
+         E := Raw.Element (I);
+         if E.End_T - E.Start_T >= Dwell - 1.0E-9 then
+            Confirmed.Append (E);
+         end if;
+      end loop;
+      return Confirmed;
+   end Process_Zone;
+
    Pts : Point_Vectors.Vector;
    Zones : Zone_Vectors.Vector;
-   Raw : Episode_Vectors.Vector;
+   Confirmed : Episode_Vectors.Vector;
+   Breach_Count : Natural := 0;
 
 begin
    while Idx <= Argument_Count loop
@@ -269,26 +287,28 @@ begin
    end if;
    Read_Flight (To_String (Flight_Path), Pts);
    Read_Fences (To_String (Fence_Path), Zones);
-   Put_Line ("dronefence 0.5 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
-             & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1)
-             & "s release=" & Fmt (Release_S, 1) & "s");
+   Put_Line ("dronefence 0.6 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
+             & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1) & "s");
    for I in 1 .. Natural (Zones.Length) loop
       declare
          ZI : constant Zone_Info := Zones.Element (I);
-         Raw : Episode_Vectors.Vector;
       begin
-         Build_Raw (ZI.Shape, Pts, Raw);
-         Put_Line ("RAW " & To_String (ZI.Id) & " episodes=" & Int_Img (Natural (Raw.Length)));
-         for K in 1 .. Natural (Raw.Length) loop
+         Confirmed := Process_Zone (ZI.Shape, Pts, Dwell_S);
+         Put_Line ("ZONE " & To_String (ZI.Id) & " breaches=" & Int_Img (Natural (Confirmed.Length)));
+         for K in 1 .. Natural (Confirmed.Length) loop
             declare
-               E : constant Episode := Raw.Element (K);
+               E : constant Episode := Confirmed.Element (K);
             begin
-               Put_Line ("  interval " & Fmt (E.Start_T, 2) & " " & Fmt (E.End_T, 2)
-                         & " max_alt=" & Fmt (E.Max_Alt, 1));
+               Breach_Count := Breach_Count + 1;
+               Put_Line ("BREACH " & To_String (ZI.Id) & " " & Fmt (E.Start_T, 2) & " " & Fmt (E.End_T, 2)
+                         & " " & Fmt (E.End_T - E.Start_T, 2) & " max_alt=" & Fmt (E.Max_Alt, 1)
+                         & " entry=" & Fmt (E.Start_Lat, 6) & "," & Fmt (E.Start_Lon, 6)
+                         & " exit=" & Fmt (E.End_Lat, 6) & "," & Fmt (E.End_Lon, 6));
             end;
          end loop;
       end;
    end loop;
+   Put_Line ("SUMMARY breaches=" & Int_Img (Breach_Count));
 exception
    when E : Bad_Input =>
       Put_Line (Standard_Error, "error: " & Exception_Message (E));
