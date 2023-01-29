@@ -12,3 +12,6 @@
 ## v0.8.0 — 2022-07-16
 - summarize build continuous raw inside-zone episodes across telemetry segments implementation notes in DEVLOG
 
+## v0.11.0 — 2023-01-29
+- summarize write optional CSV breach register with interpolated coordinates and peak altitude...
+

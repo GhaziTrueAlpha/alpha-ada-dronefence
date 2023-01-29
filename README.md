@@ -4,15 +4,15 @@
 
 **Stack:** Ada
 
-**Status:** v0.8.0 development checkpoint (2022-07-16)
+**Status:** v0.11.0 development checkpoint (2023-01-29)
 
 ## Recent checkpoints
-- v0.3.0 (2020-01-17): define Geo package types for altitude-banded zones and interval results
-- v0.4.0 (2020-01-29): document implement point containment and segment-polygon clipping intervals implementation notes in DEVLOG
-- v0.5.0 (2021-10-11): implement point containment and segment-polygon clipping intervals
 - v0.6.0 (2021-10-23): clarify load flight logs and altitude-banded polygon fences with sample fixtures implementation notes in...
 - v0.7.0 (2022-07-08): load flight logs and altitude-banded polygon fences with sample fixtures
 - v0.8.0 (2022-07-16): summarize build continuous raw inside-zone episodes across telemetry segments implementation notes in DEVLOG
+- v0.9.0 (2022-09-03): build continuous raw inside-zone episodes across telemetry segments
+- v0.10.0 (2023-01-20): apply dwell confirmation and print interpolated breach reports
+- v0.11.0 (2023-01-29): summarize write optional CSV breach register with interpolated coordinates and peak altitude...
 
 ## Next milestone
-- v0.9.0: build continuous raw inside-zone episodes across telemetry segments
+- v0.12.0: write optional CSV breach register with interpolated coordinates and peak altitude
