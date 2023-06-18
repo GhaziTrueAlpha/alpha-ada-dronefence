@@ -248,6 +248,7 @@ procedure Dronefence is
    Pts : Point_Vectors.Vector;
    Zones : Zone_Vectors.Vector;
    Confirmed : Episode_Vectors.Vector;
+   Report_F : File_Type;
    Breach_Count : Natural := 0;
 
 begin
@@ -287,8 +288,13 @@ begin
    end if;
    Read_Flight (To_String (Flight_Path), Pts);
    Read_Fences (To_String (Fence_Path), Zones);
-   Put_Line ("dronefence 0.6 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
-             & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1) & "s");
+   Put_Line ("dronefence 0.7 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
+             & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1)
+             & "s release=" & Fmt (Release_S, 1) & "s");
+   if Length (Report_Path) > 0 then
+      Create (Report_F, Out_File, To_String (Report_Path));
+      Put_Line (Report_F, "zone,entry_s,exit_s,duration_s,max_alt_m,entry_lat,entry_lon,exit_lat,exit_lon");
+   end if;
    for I in 1 .. Natural (Zones.Length) loop
       declare
          ZI : constant Zone_Info := Zones.Element (I);
@@ -304,16 +310,25 @@ begin
                          & " " & Fmt (E.End_T - E.Start_T, 2) & " max_alt=" & Fmt (E.Max_Alt, 1)
                          & " entry=" & Fmt (E.Start_Lat, 6) & "," & Fmt (E.Start_Lon, 6)
                          & " exit=" & Fmt (E.End_Lat, 6) & "," & Fmt (E.End_Lon, 6));
+               if Length (Report_Path) > 0 then
+                  Put_Line (Report_F, To_String (ZI.Id) & "," & Fmt (E.Start_T, 2) & "," & Fmt (E.End_T, 2)
+                            & "," & Fmt (E.End_T - E.Start_T, 2) & "," & Fmt (E.Max_Alt, 1)
+                            & "," & Fmt (E.Start_Lat, 6) & "," & Fmt (E.Start_Lon, 6)
+                            & "," & Fmt (E.End_Lat, 6) & "," & Fmt (E.End_Lon, 6));
+               end if;
             end;
          end loop;
       end;
    end loop;
+   if Length (Report_Path) > 0 then Close (Report_F); end if;
    Put_Line ("SUMMARY breaches=" & Int_Img (Breach_Count));
 exception
    when E : Bad_Input =>
+      if Is_Open (Report_F) then Close (Report_F); end if;
       Put_Line (Standard_Error, "error: " & Exception_Message (E));
       Set_Exit_Status (Failure);
    when E : others =>
+      if Is_Open (Report_F) then Close (Report_F); end if;
       Put_Line (Standard_Error, "error: " & Exception_Message (E));
       Set_Exit_Status (Failure);
 end Dronefence;
