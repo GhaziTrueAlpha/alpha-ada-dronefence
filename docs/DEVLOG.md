@@ -15,3 +15,6 @@
 ## v0.11.0 — 2023-01-29
 - summarize write optional CSV breach register with interpolated coordinates and peak altitude...
 
+## v0.13.0 — 2023-06-28
+- prepare add dronefence regression checks for interpolation, CSV, and dwell filtering implementation notes...
+
