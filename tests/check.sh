@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+BUILD=$(mktemp -d)
+trap 'rm -rf "$BUILD"' EXIT
+cd "$ROOT"
+gnatmake -q -O2 -Isrc -D "$BUILD" -o "$BUILD/dronefence" src/dronefence.adb
+"$BUILD/dronefence" samples/flight.log samples/fences.txt --dwell 10 --release 3 --report "$BUILD/breaches.csv" > "$BUILD/report.txt"
+grep -Fq 'flight=samples/flight.log samples=11 zones=2 dwell=10.0s release=3.0s' "$BUILD/report.txt"
+grep -Fq 'ZONE Z-Alpha breaches=1' "$BUILD/report.txt"
+grep -Fq 'ZONE Z-Bravo breaches=1' "$BUILD/report.txt"
+grep -Fq 'BREACH Z-Alpha 15.00 56.25 41.25 max_alt=80.0 entry=51.500000,-0.115000 exit=51.520000,-0.115000' "$BUILD/report.txt"
+grep -Fq 'BREACH Z-Bravo 67.50 86.67 19.17 max_alt=130.0 entry=51.532000,-0.126250 exit=51.540000,-0.130000' "$BUILD/report.txt"
+grep -q '^SUMMARY breaches=2$' "$BUILD/report.txt"
+[ "$(wc -l < "$BUILD/breaches.csv")" -eq 3 ]
+head -n 1 "$BUILD/breaches.csv" | grep -q '^zone,entry_s,exit_s,duration_s,max_alt_m,entry_lat,entry_lon,exit_lat,exit_lon$'
+awk -F',' '$1 == "Z-Alpha" { ok = ($2 + 0 == 15.00 && $3 + 0 == 56.25 && $4 + 0 == 41.25 && $5 + 0 == 80.0) } END { exit !ok }' "$BUILD/breaches.csv"
+awk -F',' '$1 == "Z-Bravo" { ok = ($2 > 67.49 && $2 < 67.51 && $3 > 86.66 && $3 < 86.68 && $5 + 0 == 130.0) } END { exit !ok }' "$BUILD/breaches.csv"
+"$BUILD/dronefence" samples/flight.log samples/fences.txt --dwell 20 > "$BUILD/dwell20.txt"
+grep -q '^ZONE Z-Bravo breaches=0$' "$BUILD/dwell20.txt"
+grep -q '^SUMMARY breaches=1$' "$BUILD/dwell20.txt"
+"$BUILD/dronefence" samples/flight.log samples/fences.txt --dwell 60 > "$BUILD/dwell60.txt"
+grep -q '^SUMMARY breaches=0$' "$BUILD/dwell60.txt"
+echo "dronefence baseline checks passed"
