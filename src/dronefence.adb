@@ -228,16 +228,33 @@ procedure Dronefence is
       Flush;
    end Build_Raw;
 
-   function Process_Zone (Z : Geo.Zone; Pts : Point_Vectors.Vector; Dwell : Long_Float)
+   function Process_Zone (Z : Geo.Zone; Pts : Point_Vectors.Vector; Dwell, Release : Long_Float)
      return Episode_Vectors.Vector
    is
-      Raw, Confirmed : Episode_Vectors.Vector;
-      E : Episode;
+      Raw, Merged, Confirmed : Episode_Vectors.Vector;
+      Cur, E : Episode;
+      Has : Boolean := False;
    begin
       Build_Raw (Z, Pts, Raw);
-      Confirmed.Clear;
+      Merged.Clear;
       for I in 1 .. Natural (Raw.Length) loop
          E := Raw.Element (I);
+         if Has and then E.Start_T - Cur.End_T < Release - 1.0E-9 then
+            Cur.End_T := E.End_T;
+            Cur.End_Lat := E.End_Lat;
+            Cur.End_Lon := E.End_Lon;
+            Cur.End_Alt := E.End_Alt;
+            if E.Max_Alt > Cur.Max_Alt then Cur.Max_Alt := E.Max_Alt; end if;
+         else
+            if Has then Merged.Append (Cur); end if;
+            Cur := E;
+            Has := True;
+         end if;
+      end loop;
+      if Has then Merged.Append (Cur); end if;
+      Confirmed.Clear;
+      for I in 1 .. Natural (Merged.Length) loop
+         E := Merged.Element (I);
          if E.End_T - E.Start_T >= Dwell - 1.0E-9 then
             Confirmed.Append (E);
          end if;
@@ -288,7 +305,7 @@ begin
    end if;
    Read_Flight (To_String (Flight_Path), Pts);
    Read_Fences (To_String (Fence_Path), Zones);
-   Put_Line ("dronefence 0.7 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
+   Put_Line ("dronefence 0.9.1 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
              & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1)
              & "s release=" & Fmt (Release_S, 1) & "s");
    if Length (Report_Path) > 0 then
@@ -299,7 +316,7 @@ begin
       declare
          ZI : constant Zone_Info := Zones.Element (I);
       begin
-         Confirmed := Process_Zone (ZI.Shape, Pts, Dwell_S);
+         Confirmed := Process_Zone (ZI.Shape, Pts, Dwell_S, Release_S);
          Put_Line ("ZONE " & To_String (ZI.Id) & " breaches=" & Int_Img (Natural (Confirmed.Length)));
          for K in 1 .. Natural (Confirmed.Length) loop
             declare
