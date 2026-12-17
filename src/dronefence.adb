@@ -73,6 +73,12 @@ procedure Dronefence is
       return Line (First .. P - 1);
    end Next_Token;
 
+   procedure Check_Coord (Lat, Lon : Long_Float) is
+   begin
+      if Lat < -90.0 or else Lat > 90.0 then raise Bad_Input with "latitude outside [-90, 90]"; end if;
+      if Lon < -180.0 or else Lon > 180.0 then raise Bad_Input with "longitude outside [-180, 180]"; end if;
+   end Check_Coord;
+
    procedure Read_Flight (Path : String; Pts : out Point_Vectors.Vector) is
       F : File_Type;
       Line : String (1 .. 512);
@@ -98,6 +104,7 @@ procedure Dronefence is
                   Lat := To_Float (Next_Token (Line, P), "latitude");
                   Lon := To_Float (Next_Token (Line, P), "longitude");
                   Alt := To_Float (Next_Token (Line, P), "altitude");
+                  Check_Coord (Lat, Lon);
                   if Next_Token (Line, P) /= "" then raise Bad_Input with "extra fields on flight line"; end if;
                   if not Pts.Is_Empty and then T <= Pts.Element (Pts.Last_Index).T then
                      raise Bad_Input with "sample times must strictly increase";
@@ -150,6 +157,7 @@ procedure Dronefence is
                   if not Have_Zone then raise Bad_Input with "vertex line before ZONE"; end if;
                   Lat := To_Float (Next_Token (Line, P), "vertex latitude");
                   Lon := To_Float (Next_Token (Line, P), "vertex longitude");
+                  Check_Coord (Lat, Lon);
                   if Next_Token (Line, P) /= "" then raise Bad_Input with "extra fields on V line"; end if;
                   if Cur.Count >= Geo.Max_Vertices then raise Bad_Input with "too many vertices in zone"; end if;
                   Cur.Count := Cur.Count + 1;
@@ -167,6 +175,11 @@ procedure Dronefence is
       if Zones.Is_Empty then raise Bad_Input with "fence file contains no zones"; end if;
       for I in 1 .. Natural (Zones.Length) loop
          if Zones.Element (I).Shape.Count < 3 then raise Bad_Input with "zone needs at least three vertices"; end if;
+         for J in I + 1 .. Natural (Zones.Length) loop
+            if To_String (Zones.Element (I).Id) = To_String (Zones.Element (J).Id) then
+               raise Bad_Input with "duplicate zone id " & To_String (Zones.Element (I).Id);
+            end if;
+         end loop;
       end loop;
    end Read_Fences;
 
@@ -267,6 +280,7 @@ procedure Dronefence is
    Confirmed : Episode_Vectors.Vector;
    Report_F : File_Type;
    Breach_Count : Natural := 0;
+   Total_Breach_Time : Long_Float := 0.0;
 
 begin
    while Idx <= Argument_Count loop
@@ -305,7 +319,7 @@ begin
    end if;
    Read_Flight (To_String (Flight_Path), Pts);
    Read_Fences (To_String (Fence_Path), Zones);
-   Put_Line ("dronefence 0.9.1 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
+   Put_Line ("dronefence 1.0 flight=" & To_String (Flight_Path) & " samples=" & Int_Img (Integer (Pts.Length))
              & " zones=" & Int_Img (Integer (Zones.Length)) & " dwell=" & Fmt (Dwell_S, 1)
              & "s release=" & Fmt (Release_S, 1) & "s");
    if Length (Report_Path) > 0 then
@@ -323,6 +337,7 @@ begin
                E : constant Episode := Confirmed.Element (K);
             begin
                Breach_Count := Breach_Count + 1;
+               Total_Breach_Time := Total_Breach_Time + (E.End_T - E.Start_T);
                Put_Line ("BREACH " & To_String (ZI.Id) & " " & Fmt (E.Start_T, 2) & " " & Fmt (E.End_T, 2)
                          & " " & Fmt (E.End_T - E.Start_T, 2) & " max_alt=" & Fmt (E.Max_Alt, 1)
                          & " entry=" & Fmt (E.Start_Lat, 6) & "," & Fmt (E.Start_Lon, 6)
@@ -339,6 +354,7 @@ begin
    end loop;
    if Length (Report_Path) > 0 then Close (Report_F); end if;
    Put_Line ("SUMMARY breaches=" & Int_Img (Breach_Count));
+   Put_Line ("TOTAL_BREACH_S: " & Fmt (Total_Breach_Time, 2));
 exception
    when E : Bad_Input =>
       if Is_Open (Report_F) then Close (Report_F); end if;
